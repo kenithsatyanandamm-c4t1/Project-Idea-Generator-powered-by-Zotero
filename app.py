@@ -2,51 +2,44 @@ import streamlit as st
 from pyzotero import zotero
 from google import genai
 
-# --- 1. PAGE CONFIG & STYLING ---
-st.set_page_config(page_title="AI Research Mentor", page_icon=" ")
-st.title("AI Research Project Generator")
-st.markdown("This tool pulls your latest research from **Zotero** and uses **Gemini AI** to suggest engineering projects.")
+MASTER_GEMINI_KEY = st.secrets["GEMINI_KEY"]
 
-# --- 2. SIDEBAR FOR KEYS ---
+st.set_page_config(page_title="Zotero AI Project Mentor", page_icon="")
+st.title("Research-to-Project Generator")
+st.write("Enter your Zotero details to get AI-powered engineering project ideas based on your papers.")
+
 with st.sidebar:
-    st.header("API Configuration")
-    z_id = st.text_input("Zotero User ID", value="******") # You can hardcode or type it here
-    z_key = st.text_input("Zotero API Key", type="password")
-    g_key = st.text_input("Gemini API Key", type="password")
-    
-    st.info("Your keys are used only for this session and are not stored.")
+    st.header("Your Zotero Library")
+    u_id = st.text_input("Zotero User ID (Find it in Zotero Settings)")
+    u_key = st.text_input("Zotero API Key", type="password")
+    st.info("Your keys are used only for this session.")
 
-# --- 3. MAIN LOGIC ---
-if st.button("Generate Project Ideas"):
-    if not z_key or not g_key:
-        st.warning("Please enter your API keys in the sidebar first!")
+if st.button("Generate Ideas"):
+    if not u_id or not u_key:
+        st.error("Please provide your Zotero ID and API Key in the sidebar!")
     else:
-        with st.spinner("Fetching Zotero papers and consulting AI..."):
+        with st.spinner("Reading your papers..."):
             try:
-                # Get Zotero Data
-                zot = zotero.Zotero(z_id, 'user', z_key)
+                zot = zotero.Zotero(u_id, 'user', u_key)
                 items = zot.top(limit=5)
-
+                
                 context_text = ""
                 for item in items:
                     title = item['data'].get('title', 'No Title')
                     abstract = item['data'].get('abstractNote', 'No Abstract')
                     context_text += f"Paper Title: {title}\nAbstract: {abstract}\n\n"
 
-                # Ask Gemini
-                client = genai.Client(api_key=g_key)
-                prompt = f"I am an engineering student. Based on these papers:\n{context_text}\nSuggest 3 mini-projects with a Name, 2-sentence description, and research relation."
+                client = genai.Client(api_key=MASTER_GEMINI_KEY)
+                prompt = f"Suggest 3 engineering mini-projects based on these papers:\n{context_text}"
 
                 response = client.models.generate_content(
-                    model="gemini-2.5-flash", 
+                    model="gemini-1.5-flash", 
                     contents=prompt
                 )
 
-                # --- 4. DISPLAY RESULTS ---
-                st.success("Ideas Generated!")
-                st.markdown("---")
+                st.success("Project Ideas for You:")
                 st.markdown(response.text)
-                st.balloons ()  
+                st.balloons()
 
             except Exception as e:
-                st.error(f"An error occurred: {e}")
+                st.error(f"Error: {e}")
